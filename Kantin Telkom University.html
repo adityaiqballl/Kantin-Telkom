@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kantin Telkom University</title>
+    <!-- Memuat Tailwind CSS untuk styling yang cepat dan rapi -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        telkom: '#E21937', // Warna Merah Telkom
+                        telkomdark: '#b9152d'
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #e5e7eb; display: flex; justify-content: center; margin: 0; }
+        
+        /* Container khusus menyerupai layar HP (Mobile First) */
+        #app-container {
+            width: 100%; max-width: 480px; min-height: 100vh;
+            background-color: #f9fafb; position: relative;
+            box-shadow: 0 0 25px rgba(0,0,0,0.1); overflow-x: hidden;
+            display: flex; flex-direction: column;
+        }
+
+        /* Menyembunyikan scrollbar tapi tetap bisa scroll */
+        ::-webkit-scrollbar { display: none; }
+        
+        .screen { display: none; flex-direction: column; flex: 1; padding-bottom: 80px; animation: fadeIn 0.3s ease; }
+        .screen.active { display: flex; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Timeline Animasi untuk Pelacakan Pesanan */
+        .timeline-line { width: 2px; height: 100%; background: #e5e7eb; position: absolute; left: 15px; top: 30px; z-index: 0; }
+        .timeline-step { position: relative; z-index: 1; margin-bottom: 30px; display: flex; }
+        .timeline-icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #e5e7eb; color: #9ca3af; transition: all 0.4s; font-weight: bold; font-size: 14px;}
+        .timeline-content { margin-left: 15px; pt-1; }
+        
+        /* Status Timeline Colors */
+        .step-done .timeline-icon { background: #10b981; color: white; } /* Green */
+        .step-active .timeline-icon { background: #f59e0b; color: white; animation: pulse 1.5s infinite; } /* Yellow/Orange */
+        .step-done + .timeline-line { background: #10b981; }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+
+        /* Floating Button Dashboard */
+        .fab {
+            position: fixed; bottom: 20px; right: 20px; z-index: 50;
+            background: #1f2937; color: white; padding: 12px 20px;
+            border-radius: 999px; font-weight: 600; font-size: 14px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            display: flex; align-items: center; gap: 8px; cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .fab:hover { transform: scale(1.05); }
+        /* Agar FAB tidak menimpa jika di layar kecil */
+        @media (min-width: 481px) {
+            .fab { right: calc(50% - 240px + 20px); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Tombol Mengganti Tampilan (Pelanggan / Tenant) -->
+    <button class="fab" onclick="toggleRole()" id="roleBtn">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" />
+        </svg>
+        <span id="roleText">Buka Dashboard Tenant</span>
+    </button>
+
+    <div id="app-container">
+        <!-- HEADER -->
+        <header class="bg-telkom text-white p-4 flex justify-between items-center shadow-md sticky top-0 z-40">
+            <h1 class="font-bold text-lg tracking-wide" id="header-title">Kantin Tel-U</h1>
+            <div id="cart-icon-btn" class="relative cursor-pointer hover:bg-telkomdark p-1 rounded" onclick="goTo('cart')">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+                <span id="cart-badge" class="absolute -top-1 -right-1 bg-yellow-400 text-black text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center hidden">0</span>
+            </div>
+        </header>
+
+        <!-- SCREEN 1: DAFTAR TENANT -->
+        <div id="screen-tenants" class="screen active p-4">
+            <h2 class="text-gray-800 font-bold text-lg mb-4">Pilih Tenant</h2>
+            <div id="tenant-list" class="grid grid-cols-2 gap-4">
+                <!-- Render dari JS -->
+            </div>
+        </div>
+
+        <!-- SCREEN 2: DAFTAR MENU -->
+        <div id="screen-menu" class="screen p-4">
+            <button onclick="goTo('tenants')" class="flex items-center text-telkom font-semibold mb-4 bg-white px-3 py-2 rounded-lg shadow-sm w-max border border-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" /></svg>
+                Kembali
+            </button>
+            <h2 id="tenant-name-title" class="text-gray-800 font-bold text-lg mb-4 border-b pb-2">Menu</h2>
+            <div id="menu-list" class="space-y-3">
+                <!-- Render dari JS -->
+            </div>
+        </div>
+
+        <!-- SCREEN 3: KERANJANG -->
+        <div id="screen-cart" class="screen p-4 flex-1">
+            <div class="flex items-center mb-4">
+                <button onclick="goTo('tenants')" class="text-telkom mr-3 bg-white p-2 rounded-lg shadow-sm border border-gray-100"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" /></svg></button>
+                <h2 class="text-gray-800 font-bold text-lg">Keranjang Anda</h2>
+            </div>
+            
+            <div id="cart-items" class="space-y-3 flex-1 overflow-y-auto">
+                <!-- Render dari JS -->
+            </div>
+
+            <div class="mt-auto bg-white p-4 rounded-xl shadow border border-gray-100">
+                <div class="flex justify-between items-center mb-4">
+                    <span class="text-gray-600 font-semibold">Total Pembayaran</span>
+                    <span id="cart-total-price" class="text-xl font-bold text-telkom">Rp 0</span>
+                </div>
+                <button id="btn-pay-route" onclick="goTo('payment')" class="w-full bg-telkom text-white py-3 rounded-lg font-bold text-lg shadow-md hover:bg-telkomdark transition">
+                    Pilih Pembayaran (QRIS)
+                </button>
+            </div>
+        </div>
+
+        <!-- SCREEN 4: PEMBAYARAN -->
+        <div id="screen-payment" class="screen p-6 flex flex-col items-center text-center">
+            <h2 class="font-bold text-xl text-gray-800 mb-2">Scan QRIS</h2>
+            <p class="text-sm text-gray-500 mb-6">Gunakan GoPay, OVO, Dana, ShopeePay, atau M-Banking</p>
+            
+            <div class="bg-white p-6 rounded-2xl shadow-lg border-2 border-dashed border-telkom w-full max-w-xs mb-6">
+                <!-- Mockup QR -->
+                <div class="w-48 h-48 mx-auto bg-gray-100 flex items-center justify-center mb-4 rounded border border-gray-200 relative overflow-hidden">
+                    <div class="absolute inset-0 flex flex-wrap" style="background-image: radial-gradient(#000 20%, transparent 20%), radial-gradient(#000 20%, transparent 20%); background-color: #fff; background-position: 0 0, 10px 10px; background-size: 20px 20px; opacity: 0.8;"></div>
+                    <div class="absolute inset-0 border-8 border-black m-2 rounded-sm pointer-events-none"></div>
+                    <div class="bg-white px-2 py-1 font-bold text-sm z-10 border border-black shadow">QRIS</div>
+                </div>
+                <h3 id="payment-amount" class="text-2xl font-bold text-telkom">Rp 0</h3>
+            </div>
+
+            <div class="bg-blue-50 text-blue-800 text-xs p-3 rounded-lg border border-blue-100 mb-6 w-full text-left">
+                <strong>Simulasi Demo:</strong> Tekan tombol hijau di bawah ini seolah-olah Anda telah berhasil melakukan scan dan membayar menggunakan HP Anda.
+            </div>
+
+            <button onclick="processPaymentSuccess()" class="w-full bg-emerald-500 text-white py-3 rounded-lg font-bold shadow-md hover:bg-emerald-600 transition mb-3">
+                Simulasikan Bayar Berhasil
+            </button>
+            <button onclick="goTo('cart')" class="w-full bg-white text-gray-600 border border-gray-300 py-3 rounded-lg font-bold hover:bg-gray-50 transition">
+                Batal
+            </button>
+        </div>
+
+        <!-- SCREEN 5: PELACAKAN PESANAN (CUSTOMER) -->
+        <div id="screen-tracking" class="screen p-6">
+            <div class="text-center mb-8">
+                <p class="text-sm text-gray-500 font-semibold uppercase tracking-wider">Nomor Pesanan Anda</p>
+                <h1 id="track-order-id" class="text-5xl font-extrabold text-telkom mt-1 tracking-tighter">#---</h1>
+                <p class="text-xs text-gray-400 mt-2">Mohon tunjukkan layar ini kepada tenant saat pengambilan</p>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 relative">
+                <h3 class="font-bold text-gray-800 border-b pb-3 mb-6">Status Pesanan</h3>
+                
+                <div class="relative pl-2">
+                    <!-- Garis penghubung -->
+                    <div class="timeline-line" style="height: 70%;"></div>
+
+                    <!-- Step 1 -->
+                    <div class="timeline-step step-done" id="t-step-1">
+                        <div class="timeline-icon"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" /></svg></div>
+                        <div class="timeline-content">
+                            <h4 class="font-bold text-gray-800 text-sm">Pesanan Diterima</h4>
+                            <p class="text-xs text-gray-500">Pembayaran berhasil diverifikasi</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 2 -->
+                    <div class="timeline-step step-active" id="t-step-2">
+                        <div class="timeline-icon">2</div>
+                        <div class="timeline-content">
+                            <h4 class="font-bold text-gray-800 text-sm">Sedang Diproses</h4>
+                            <p class="text-xs text-gray-500">Tenant sedang menyiapkan pesananmu</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 3 -->
+                    <div class="timeline-step mb-0" id="t-step-3">
+                        <div class="timeline-icon">3</div>
+                        <div class="timeline-content">
+                            <h4 class="font-bold text-gray-800 text-sm">Siap Diambil</h4>
+                            <p class="text-xs text-gray-500">Silakan ambil pesanan di counter tenant</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Notifikasi popup internal -->
+            <div id="ready-notification" class="hidden mt-6 bg-emerald-100 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="font-bold">Yeay! Pesanan Siap!</p>
+                    <p class="text-xs">Segera ambil makananmu selagi hangat.</p>
+                </div>
+                <button onclick="goTo('tenants')" class="bg-emerald-500 text-white px-3 py-1 text-xs font-bold rounded shadow">Selesai</button>
+            </div>
+        </div>
+
+        <!-- SCREEN 6: DASHBOARD TENANT -->
+        <div id="screen-tenant-dashboard" class="screen bg-gray-800 p-4 text-white min-h-screen">
+            <div class="flex items-center mb-6 border-b border-gray-700 pb-4">
+                <div class="bg-yellow-400 text-black px-2 py-1 rounded text-xs font-bold mr-3">TENANT</div>
+                <h2 class="font-bold text-xl">Pesanan Masuk</h2>
+            </div>
+            
+            <p class="text-sm text-gray-400 mb-4">Daftar pesanan dari pelanggan akan muncul di sini. Klik "Tandai Siap" jika makanan sudah selesai dimasak.</p>
+            
+            <div id="tenant-order-list" class="space-y-4">
+                <!-- Render dari JS -->
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // === DATA MOCKUP ===
+        const dbTenants = [
+            { id: 1, name: "Ayam Geprek Tel-U", icon: "🍗", desc: "Geprek level 1-10" },
+            { id: 2, name: "Kantin Tante", icon: "🍛", desc: "Nasi rames & soto" },
+            { id: 3, name: "Warkop FIT", icon: "☕", desc: "Indomie & Kopi Susu" },
+            { id: 4, name: "Jus Segar Bojong", icon: "🍹", desc: "Aneka jus buah segar" }
+        ];
+
+        const dbMenus = {
+            1: [
+                { id: 101, name: "Paket Geprek Nasi", price: 15000, img: "https://placehold.co/100x100/ffebee/c62828?text=Geprek" },
+                { id: 102, name: "Jamur Crispy", price: 8000, img: "https://placehold.co/100x100/ffebee/c62828?text=Jamur" },
+                { id: 103, name: "Es Teh Manis", price: 4000, img: "https://placehold.co/100x100/ffebee/c62828?text=Teh" }
+            ],
+            2: [
+                { id: 201, name: "Nasi Rames Ayam", price: 18000, img: "https://placehold.co/100x100/ffebee/c62828?text=Rames" },
+                { id: 202, name: "Soto Ayam", price: 15000, img: "https://placehold.co/100x100/ffebee/c62828?text=Soto" }
+            ],
+            3: [
+                { id: 301, name: "Indomie Telur Kornet", price: 12000, img: "https://placehold.co/100x100/ffebee/c62828?text=Indomie" },
+                { id: 302, name: "Kopi Gula Aren", price: 15000, img: "https://placehold.co/100x100/ffebee/c62828?text=Kopi" }
+            ],
+            4: [
+                { id: 401, name: "Jus Alpukat", price: 12000, img: "https://placehold.co/100x100/ffebee/c62828?text=Alpukat" },
+                { id: 402, name: "Jus Jeruk", price: 10000, img: "https://placehold.co/100x100/ffebee/c62828?text=Jeruk" }
+            ]
+        };
+
+        // === STATE APLIKASI ===
+        let cart = [];
+        let activeOrder = null; // Menyimpan data pesanan aktif
+        let orderCounter = 124; // Dummy Start ID
+        let currentRole = 'customer'; // customer | tenant
+
+        // === FUNGSI FORMAT ===
+        const formatRp = (num) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(num);
+
+        // === NAVIGASI ===
+        function goTo(screenId) {
+            // Sembunyikan semua screen
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            // Tampilkan screen yang dituju
+            document.getElementById('screen-' + screenId).classList.add('active');
+            
+            // Logic khusus saat berpindah layar
+            const headerCart = document.getElementById('cart-icon-btn');
+            
+            if(screenId === 'tenants') {
+                headerCart.style.display = 'block';
+                renderTenants();
+            } else if (screenId === 'cart') {
+                headerCart.style.display = 'none'; // Sembunyikan di halaman cart
+                renderCart();
+            } else if (screenId === 'payment') {
+                headerCart.style.display = 'none';
+                document.getElementById('payment-amount').innerText = formatRp(getCartTotal());
+            } else if (screenId === 'tracking') {
+                headerCart.style.display = 'none';
+                updateTrackingUI();
+            } else if (screenId === 'tenant-dashboard') {
+                headerCart.style.display = 'none';
+                renderTenantDashboard();
+            } else {
+                headerCart.style.display = 'block';
+            }
+        }
+
+        // === RENDER TENANTS ===
+        function renderTenants() {
+            const list = document.getElementById('tenant-list');
+            list.innerHTML = dbTenants.map(t => `
+                <div onclick="openTenant(${t.id}, '${t.name}')" class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 text-center cursor-pointer hover:shadow-md transition flex flex-col items-center">
+                    <div class="text-4xl mb-2">${t.icon}</div>
+                    <h3 class="font-bold text-gray-800 text-sm leading-tight mb-1">${t.name}</h3>
+                    <p class="text-xs text-gray-500">${t.desc}</p>
+                </div>
+            `).join('');
+        }
+
+        // === RENDER MENU ===
+        function openTenant(id, name) {
+            document.getElementById('tenant-name-title').innerText = name;
+            const list = document.getElementById('menu-list');
+            
+            list.innerHTML = dbMenus[id].map(m => `
+                <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <img src="${m.img}" alt="${m.name}" class="w-16 h-16 rounded-lg object-cover">
+                    <div class="flex-1">
+                        <h4 class="font-bold text-gray-800 text-sm">${m.name}</h4>
+                        <div class="text-telkom font-bold text-sm mt-1">${formatRp(m.price)}</div>
+                    </div>
+                    <button onclick="addToCart(${m.id}, '${m.name}', ${m.price})" class="bg-red-50 text-telkom w-10 h-10 rounded-lg font-bold text-xl flex items-center justify-center hover:bg-telkom hover:text-white transition">
+                        +
+                    </button>
+                </div>
+            `).join('');
+            
+            goTo('menu');
+        }
+
+        // === CART LOGIC ===
+        function addToCart(id, name, price) {
+            const existing = cart.find(i => i.id === id);
+            if(existing) existing.qty += 1;
+            else cart.push({ id, name, price, qty: 1 });
+            
+            updateCartBadge();
+            
+            // Temporary feedback (bisa diganti toast)
+            const badge = document.getElementById('cart-badge');
+            badge.classList.add('scale-150');
+            setTimeout(() => badge.classList.remove('scale-150'), 200);
+        }
+
+        function updateCartBadge() {
+            const count = cart.reduce((sum, i) => sum + i.qty, 0);
+            const badge = document.getElementById('cart-badge');
+            if(count > 0) {
+                badge.innerText = count;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function getCartTotal() {
+            return cart.reduce((sum, i) => sum + (i.price * i.qty), 0);
+        }
+
+        function renderCart() {
+            const list = document.getElementById('cart-items');
+            const btnPay = document.getElementById('btn-pay-route');
+            
+            if(cart.length === 0) {
+                list.innerHTML = `<div class="text-center text-gray-400 mt-10"><svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto mb-2 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" /></svg>Keranjang masih kosong</div>`;
+                document.getElementById('cart-total-price').innerText = 'Rp 0';
+                btnPay.disabled = true;
+                btnPay.classList.add('opacity-50', 'cursor-not-allowed');
+                return;
+            }
+
+            btnPay.disabled = false;
+            btnPay.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            list.innerHTML = cart.map((item, index) => `
+                <div class="bg-white p-3 rounded-xl shadow-sm border border-gray-100 flex justify-between items-center">
+                    <div>
+                        <h4 class="font-bold text-gray-800 text-sm">${item.name}</h4>
+                        <div class="text-xs text-gray-500 mt-1">${item.qty} x ${formatRp(item.price)}</div>
+                    </div>
+                    <div class="font-bold text-gray-800">
+                        ${formatRp(item.qty * item.price)}
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('cart-total-price').innerText = formatRp(getCartTotal());
+        }
+
+        // === PEMBAYARAN & ORDER ===
+        function processPaymentSuccess() {
+            if(cart.length === 0) return;
+            
+            orderCounter++;
+            activeOrder = {
+                id: orderCounter,
+                items: [...cart],
+                total: getCartTotal(),
+                status: 'processing' // processing -> ready
+            };
+
+            // Reset cart
+            cart = [];
+            updateCartBadge();
+            
+            goTo('tracking');
+        }
+
+        // === TRACKING UI (CUSTOMER) ===
+        function updateTrackingUI() {
+            if(!activeOrder) return;
+            
+            document.getElementById('track-order-id').innerText = `#${activeOrder.id}`;
+            
+            const step2 = document.getElementById('t-step-2');
+            const step3 = document.getElementById('t-step-3');
+            const notif = document.getElementById('ready-notification');
+            
+            // Reset state
+            step2.className = "timeline-step step-active";
+            step2.querySelector('.timeline-icon').innerHTML = "2";
+            step3.className = "timeline-step mb-0";
+            step3.querySelector('.timeline-icon').innerHTML = "3";
+            notif.classList.add('hidden');
+
+            if(activeOrder.status === 'ready') {
+                // Selesaikan Step 2
+                step2.className = "timeline-step step-done";
+                step2.querySelector('.timeline-icon').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>`;
+                
+                // Aktifkan Step 3 (Selesai)
+                step3.className = "timeline-step mb-0 step-done pulse-finish";
+                step3.querySelector('.timeline-icon').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>`;
+                
+                // Tampilkan banner notifikasi
+                notif.classList.remove('hidden');
+            }
+        }
+
+        // === TOGGLE ROLE LOGIC ===
+        function toggleRole() {
+            const headerTitle = document.getElementById('header-title');
+            const btnText = document.getElementById('roleText');
+            
+            if(currentRole === 'customer') {
+                currentRole = 'tenant';
+                btnText.innerText = "Kembali ke Pelanggan";
+                headerTitle.innerText = "Dashboard Tenant";
+                goTo('tenant-dashboard');
+            } else {
+                currentRole = 'customer';
+                btnText.innerText = "Buka Dashboard Tenant";
+                headerTitle.innerText = "Kantin Tel-U";
+                
+                if(activeOrder) goTo('tracking');
+                else goTo('tenants');
+            }
+        }
+
+        // === DASHBOARD TENANT ===
+        function renderTenantDashboard() {
+            const list = document.getElementById('tenant-order-list');
+            
+            if(!activeOrder) {
+                list.innerHTML = `
+                    <div class="bg-gray-700 p-6 rounded-xl text-center border border-gray-600">
+                        <p class="text-gray-400">Belum ada pesanan aktif saat ini.</p>
+                    </div>`;
+                return;
+            }
+
+            const isReady = activeOrder.status === 'ready';
+            const itemsHtml = activeOrder.items.map(i => `<div class="flex justify-between text-sm mb-1"><span>${i.qty}x ${i.name}</span></div>`).join('');
+            
+            list.innerHTML = `
+                <div class="bg-gray-700 rounded-xl overflow-hidden shadow-lg border ${isReady ? 'border-emerald-500' : 'border-yellow-500'}">
+                    <div class="${isReady ? 'bg-emerald-600' : 'bg-yellow-500'} text-black px-4 py-2 font-bold flex justify-between items-center">
+                        <span>ORDER #${activeOrder.id}</span>
+                        <span class="text-xs bg-white bg-opacity-30 px-2 py-1 rounded">${isReady ? 'SELESAI' : 'DIPROSES'}</span>
+                    </div>
+                    <div class="p-4">
+                        <div class="mb-4 text-gray-200">
+                            ${itemsHtml}
+                        </div>
+                        <div class="border-t border-gray-600 pt-3 flex justify-between items-center">
+                            <span class="font-bold text-emerald-400">${formatRp(activeOrder.total)}</span>
+                            ${!isReady 
+                                ? `<button onclick="setOrderReady()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded font-bold shadow transition">Tandai Siap</button>` 
+                                : `<span class="text-emerald-400 font-bold flex items-center"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>Pesanan Siap</span>`
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function setOrderReady() {
+            if(activeOrder) {
+                activeOrder.status = 'ready';
+                renderTenantDashboard();
+                
+                // Beri alert indikator bagi user simulator
+                setTimeout(() => {
+                    alert('Status pesanan berhasil diubah menjadi SIAP!\nSilakan klik tombol "Kembali ke Pelanggan" di bawah untuk melihat layar HP pelanggan diperbarui.');
+                }, 300);
+            }
+        }
+
+        // === INITIALIZATION ===
+        goTo('tenants');
+
+    </script>
+</body>
+</html>
